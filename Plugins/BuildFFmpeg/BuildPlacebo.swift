@@ -180,6 +180,14 @@ class BuildShaderc: BaseBuild {
         }
     }
 
+    override func arguments(platform _: PlatformType, arch _: ArchType) -> [String] {
+        [
+            "-DSHADERC_SKIP_TESTS=ON",
+            "-DSHADERC_SKIP_EXAMPLES=ON",
+            "-DSHADERC_SKIP_COPYRIGHT_CHECK=ON",
+        ]
+    }
+
     override func frameworks() throws -> [String] {
         ["libshaderc_combined"]
     }

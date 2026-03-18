@@ -154,7 +154,7 @@ class BuildFFMPEG: BaseBuild {
         if framework == "Libavcodec" {
             return ["xvmc", "vdpau", "qsv", "dxva2", "d3d11va", "mathops", "videotoolbox"]
         } else if framework == "Libavutil" {
-            return ["hwcontext_vulkan", "hwcontext_vdpau", "hwcontext_vaapi", "hwcontext_qsv", "hwcontext_opencl", "hwcontext_dxva2", "hwcontext_d3d11va", "hwcontext_cuda", "hwcontext_videotoolbox", "getenv_utf8", "intmath", "libm", "thread", "mem_internal", "internal", "attributes_internal"]
+            return ["hwcontext_vulkan", "hwcontext_vdpau", "hwcontext_vaapi", "hwcontext_qsv", "hwcontext_opencl", "hwcontext_dxva2", "hwcontext_d3d11va", "hwcontext_d3d12va", "hwcontext_cuda", "hwcontext_videotoolbox", "getenv_utf8", "intmath", "libm", "thread", "mem_internal", "internal", "attributes_internal"]
         } else if framework == "Libavformat" {
             return ["os_support"]
         } else {
@@ -265,7 +265,7 @@ class BuildFFMPEG: BaseBuild {
         "--disable-doc", "--disable-htmlpages", "--disable-manpages", "--disable-podpages", "--disable-txtpages",
         // Component options:
         "--enable-avcodec", "--enable-avformat", "--enable-avutil", "--enable-network", "--enable-swresample", "--enable-swscale",
-        "--disable-devices", "--disable-outdevs", "--disable-indevs", "--disable-postproc",
+        "--disable-devices", "--disable-outdevs", "--disable-indevs",
         "--enable-indev=lavfi",
         // ,"--disable-pthreads"
         // ,"--disable-w32threads"
@@ -398,6 +398,7 @@ class BuildSRT: BaseBuild {
     override func arguments(platform: PlatformType, arch _: ArchType) -> [String] {
         [
             "-Wno-dev",
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
 //            "-DUSE_ENCLIB=openssl",
             "-DUSE_ENCLIB=gnutls",
             "-DENABLE_STDCXX_SYNC=1",

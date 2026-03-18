@@ -184,6 +184,15 @@ class BuildGnutls: BaseBuild {
             Utility.shell("brew install libtasn1")
         }
         super.init(library: .gnutls)
+        let configurePath = directoryURL + "configure.ac"
+        if let data = FileManager.default.contents(atPath: configurePath.path), var str = String(data: data, encoding: .utf8) {
+            str = str.replacingOccurrences(of: """
+            m4_ifdef([AM_GNU_GETTEXT_REQUIRE_VERSION],[
+            AM_GNU_GETTEXT_REQUIRE_VERSION([0.19])
+            ])
+            """, with: "")
+            try! str.write(toFile: configurePath.path, atomically: true, encoding: .utf8)
+        }
     }
 
     override func flagsDependencelibrarys() -> [Library] {

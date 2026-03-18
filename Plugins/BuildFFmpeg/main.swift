@@ -147,7 +147,7 @@ enum Library: String, CaseIterable {
     var version: String {
         switch self {
         case .FFmpeg:
-            return "n6.1"
+            return "n8.1"
         case .libfreetype:
             return "VER-2-13-2"
         case .libfribidi:
@@ -171,7 +171,7 @@ enum Library: String, CaseIterable {
         case .nettle:
             return "nettle_3.9.1_release_20230601"
         case .libdav1d:
-            return "1.1.0"
+            return "1.5.3"
         case .gmp:
             return "v6.2.1"
         case .libtls:
