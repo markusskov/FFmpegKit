@@ -654,7 +654,7 @@ class BaseBuild {
     }
 
     private func createPlist(path: String, name: String, minVersion: String, platform: String) {
-        let identifier = "com.kintan.ksplayer." + name
+        let identifier = bundleIdentifier(for: name)
         let content = """
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -690,6 +690,11 @@ class BaseBuild {
         </plist>
         """
         FileManager.default.createFile(atPath: path, contents: content.data(using: .utf8), attributes: nil)
+    }
+
+    private func bundleIdentifier(for name: String) -> String {
+        let identifierComponent = name.replacingOccurrences(of: "_", with: "-")
+        return "com.markusskov.ffmpegkit." + identifierComponent
     }
 
     private func createMesonCrossFile(platform: PlatformType, arch: ArchType) -> URL {

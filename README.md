@@ -1,4 +1,4 @@
-# FFmpegKit ![GitHub release](https://img.shields.io/badge/release-v5.1-blue.svg) ![CocoaPods](https://img.shields.io/cocoapods/v/ffmpeg-kit-ios-min) 
+# FFmpegKit ![GitHub release](https://img.shields.io/badge/release-v8.1.1-blue.svg) ![CocoaPods](https://img.shields.io/cocoapods/v/ffmpeg-kit-ios-min) 
 
 `FFmpegKit` is a collection of tools to use `FFmpeg` in `iOS`, `macOS`, `tvOS`, `xrOS`, `visionOS`  applications.
 
@@ -14,7 +14,7 @@ It includes scripts to build `FFmpeg` native libraries, three executable product
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kingslay/FFmpegKit.git", .branch("main"))
+    .package(url: "https://github.com/markusskov/FFmpegKit.git", from: "8.1.1")
 ]
 ```
 

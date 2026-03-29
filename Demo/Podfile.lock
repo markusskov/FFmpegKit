@@ -1,7 +1,7 @@
 PODS:
-  - FFmpegKit (6.1.0):
-    - FFmpegKit/FFmpegKit (= 6.1.0)
-  - FFmpegKit/FFmpegKit (6.1.0):
+  - FFmpegKit (8.1.1):
+    - FFmpegKit/FFmpegKit (= 8.1.1)
+  - FFmpegKit/FFmpegKit (8.1.1):
     - Libass
   - Libass (0.17.1):
     - Libass/Libass (= 0.17.1)
