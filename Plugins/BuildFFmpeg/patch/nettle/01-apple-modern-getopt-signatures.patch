@@ -1,0 +1,29 @@
+diff --git a/getopt.c b/getopt.c
+index 1d6ea30..7af6540 100644
+--- a/getopt.c
++++ b/getopt.c
+@@ -136,7 +136,7 @@ static struct _getopt_data getopt_data;
+ /* Avoid depending on library functions or files
+    whose names are inconsistent.  */
+ 
+-#ifndef getenv
++#if !defined(__APPLE__) && !defined(getenv)
+ extern char *getenv ();
+ #endif
+ 
+diff --git a/getopt.h b/getopt.h
+index 804724e..ea1f0df 100644
+--- a/getopt.h
++++ b/getopt.h
+@@ -166,7 +166,9 @@ extern int __posix_getopt (int ___argc, char *const *___argv,
+ #   define getopt __posix_getopt
+ #  endif
+ # endif
+-#else /* not __GNU_LIBRARY__ */
++#elif !defined(__APPLE__) /* not __GNU_LIBRARY__ */
+ extern int getopt ();
++#else
++/* Apple SDKs already declare getopt in <unistd.h>. */
+ #endif /* __GNU_LIBRARY__ */
+ 
+ #ifndef __need_getopt

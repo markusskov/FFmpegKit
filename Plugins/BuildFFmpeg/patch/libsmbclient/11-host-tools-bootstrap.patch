@@ -1,0 +1,119 @@
+--- a/source4/heimdal_build/wscript_build
++++ b/source4/heimdal_build/wscript_build
+@@ -7,6 +7,11 @@
+ from samba_utils import LOAD_ENVIRONMENT, TO_LIST
+ from samba_bundled import BUILTIN_LIBRARY
+ 
++HOST_TOOLS_ONLY = os.getenv('FFMPEGKIT_HOST_TOOLS_ONLY') == '1'
++
++def _host_tools_group_enabled(group):
++    return (not HOST_TOOLS_ONLY) or group.startswith('hostcc')
++
+ def heimdal_path(p, absolute=False):
+     hpath = os.path.join("../heimdal", p)
+     if not absolute:
+@@ -24,6 +29,9 @@
+                includes=''):
+     '''Build a ASN1 file using the asn1 compiler.
+        This will produce 2 output files'''
++    if HOST_TOOLS_ONLY:
++        return
++
+     source = heimdal_path(source)
+     bname = os.path.basename(source)[0:-5];
+     dname = os.path.dirname(source)
+@@ -171,6 +179,9 @@
+ 
+ def HEIMDAL_AUTOPROTO(header, source, options=None, group='prototypes'):
+     '''rule for heimdal prototype generation'''
++    if not _host_tools_group_enabled(group):
++        return
++
+     header = heimdal_path(header)
+     bld.set_group(group)
+     if options is None:
+@@ -195,6 +206,8 @@
+ def HEIMDAL_GENERATOR(name, rule, source='', target='',
+                       group='generators'):
+     '''A generic source generator target'''
++    if not _host_tools_group_enabled(group):
++        return
+ 
+     if not SET_TARGET_TYPE(bld, name, 'GENERATOR'):
+         return
+@@ -215,6 +228,8 @@
+ 
+ def HEIMDAL_LIBRARY(libname, source, deps, vnum, version_script, includes='', cflags=[]):
+     '''define a Heimdal library'''
++    if HOST_TOOLS_ONLY:
++        return
+ 
+     if BUILTIN_LIBRARY(bld, libname):
+         obj_target = libname
+@@ -294,6 +309,8 @@
+                     use_hostcc=False,
+                     use_global_deps=True):
+     '''define a Heimdal subsystem'''
++    if not _host_tools_group_enabled(group):
++        return
+ 
+     cflags, cflags_end, allow_warnings = HEIMDAL_CFLAGS(use_hostcc=use_hostcc,
+                                                         extra_cflags=cflags)
+@@ -321,6 +338,8 @@
+                  install=True,
+                  install_path=None):
+     '''define a Samba binary'''
++    if not _host_tools_group_enabled(group):
++        return
+ 
+     cflags, cflags_end, allow_warnings = HEIMDAL_CFLAGS(use_hostcc=use_hostcc)
+     source = heimdal_paths(source)
+--- a/source4/heimdal_build/wscript_configure
++++ b/source4/heimdal_build/wscript_configure
+@@ -92,7 +92,7 @@
+                           '-Wno-strict-overflow',
+                           testflags=True)
+     conf.ADD_NAMED_CFLAGS('HEIMDAL_UNPICKY_WNO_MAYBE_UNINITIALIZED_CFLAGS',
+-                          '-Wno-error=maybe-uninitialized',
++                          '-Wno-error=uninitialized',
+                           testflags=True)
+     Logs.info("Allowing warnings in Heimdal code as this compiler does "
+               "not support enough -Wno-error flags (bad)")
+--- a/wscript
++++ b/wscript
+@@ -296,6 +296,10 @@
+ 
+     if not conf.CONFIG_GET('KRB5_VENDOR'):
+         conf.PROCESS_SEPARATE_RULE('embedded_heimdal')
++
++    if os.getenv('FFMPEGKIT_HOST_TOOLS_ONLY') == '1':
++        conf.SAMBA_CONFIG_H('include/config.h')
++        return
+ 
+     conf.PROCESS_SEPARATE_RULE('system_gnutls')
+ 
+--- a/wscript_build
++++ b/wscript_build
+@@ -14,6 +14,17 @@
+ # create separate build groups for building the asn1 and et compiler, then
+ # building the C from ASN1 and IDL, and finally the main build process
+ bld.SETUP_BUILD_GROUPS()
++if os.getenv('FFMPEGKIT_HOST_TOOLS_ONLY') == '1':
++    _original_recurse = bld.RECURSE
++    _host_tools_paths = {'buildtools/wafsamba', 'lib/replace', 'source4/heimdal_build'}
++
++    def _host_tools_only_recurse(path, *args, **kwargs):
++        if path in _host_tools_paths:
++            return _original_recurse(path, *args, **kwargs)
++        return None
++
++    bld.RECURSE = _host_tools_only_recurse
++
+ bld.AUTOCLEANUP_STALE_FILES()
+ 
+ # enable building of public headers in the build tree
+@@ -160,4 +171,3 @@
+ 
+ bld.SYMBOL_CHECK()
+ bld.DUP_SYMBOL_CHECK()
+-

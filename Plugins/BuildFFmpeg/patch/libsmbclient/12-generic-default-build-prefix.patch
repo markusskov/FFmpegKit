@@ -1,0 +1,13 @@
+--- a/buildtools/wafsamba/samba_headers.py
++++ b/buildtools/wafsamba/samba_headers.py
+@@ -67,6 +67,10 @@
+         hpath = m.group(1)
+         if hpath.startswith("bin/default/"):
+             hpath = hpath[12:]
++        elif "/default/" in hpath:
++            hpath = hpath.split("/default/", 1)[1]
++        elif hpath.startswith("default/"):
++            hpath = hpath[8:]
+ 
+         # some are always allowed
+         if task.env.public_headers_skip and hpath in task.env.public_headers_skip:

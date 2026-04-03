@@ -10,8 +10,17 @@ import Foundation
 ///
 /// https://github.com/xbmc/xbmc/blob/8d852242b8fed6fc99132c5428e1c703970f7201/tools/depends/target/samba-gplv3/Makefile
 class BuildSmbclient: BaseBuild {
+    private var hostToolsBuildURL: URL {
+        URL.currentDirectory + [library.rawValue, "host-tools", "build"]
+    }
+
+    private var hostToolsBinURL: URL {
+        URL.currentDirectory + [library.rawValue, "host-tools", "bin"]
+    }
+
     init() {
         super.init(library: .libsmbclient)
+        try! bootstrapHostToolsIfNeeded()
     }
 
     override func wafPath() -> String {
@@ -26,7 +35,7 @@ class BuildSmbclient: BaseBuild {
 
     override func environment(platform: PlatformType, arch: ArchType) -> [String: String] {
         var env = super.environment(platform: platform, arch: arch)
-        env["PATH"]? += (":" + (URL.currentDirectory + "../Plugins/BuildFFmpeg/\(library.rawValue)/bin").path + ":" + (directoryURL + "buildtools/bin").path)
+        env["PATH"] = "\(hostToolsBinURL.path):\(env["PATH"] ?? ""):\((directoryURL + "buildtools/bin").path)"
         env["PYTHONHASHSEED"] = "1"
         env["WAF_MAKE"] = "1"
         return env
@@ -41,50 +50,131 @@ class BuildSmbclient: BaseBuild {
     }
 
     override func build(platform: PlatformType, arch: ArchType, buildURL: URL) throws {
-        try super.build(platform: platform, arch: arch, buildURL: buildURL)
-        try FileManager.default.copyItem(at: directoryURL + "bin/default/source3/libsmb/libsmbclient.a", to: thinDir(platform: platform, arch: arch) + "lib/libsmbclient.a")
+        try? _ = Utility.launch(path: "/usr/bin/make", arguments: ["clean"], currentDirectoryURL: buildURL)
+        try? _ = Utility.launch(path: "/usr/bin/make", arguments: ["distclean"], currentDirectoryURL: buildURL)
+        let environ = environment(platform: platform, arch: arch)
+        let waf = (directoryURL + wafPath()).path
+        let wafOutput = "--out=\(buildURL.path)"
+        try Utility.launch(path: waf, arguments: [wafOutput, "configure"] + arguments(platform: platform, arch: arch), currentDirectoryURL: directoryURL, environment: environ)
+        try installGeneratedHeimdalHeaderLinks(buildURL: buildURL)
+        var wafArguments = [wafOutput]
+        wafArguments.append(contentsOf: wafBuildArg())
+        try Utility.launch(path: waf, arguments: wafArguments, currentDirectoryURL: directoryURL, environment: environ)
+        wafArguments = [wafOutput, "install"]
+        wafArguments.append(contentsOf: wafInstallArg())
+        try Utility.launch(path: waf, arguments: wafArguments, currentDirectoryURL: directoryURL, environment: environ)
+        try FileManager.default.copyItem(at: buildURL + "default/source3/libsmb/libsmbclient.a", to: thinDir(platform: platform, arch: arch) + "lib/libsmbclient.a")
     }
 
     override func arguments(platform: PlatformType, arch: ArchType) -> [String] {
-        var arg =
-            [
-                "--without-cluster-support",
-                "--disable-rpath",
-                "--without-ldap",
-                "--without-pam",
-                "--enable-fhs",
-                "--without-winbind",
-                "--without-ads",
-                "--disable-avahi",
-                "--disable-cups",
-                "--without-gettext",
-                "--without-ad-dc",
-                "--without-acl-support",
-                "--without-utmp",
-                "--disable-iprint",
-                "--nopyc",
-                "--nopyo",
-                "--disable-python",
-                "--disable-symbol-versions",
-                "--without-json",
-                "--without-libarchive",
-                "--without-regedit",
-                "--without-lttng",
-                "--without-gpgme",
-                "--disable-cephfs",
-                "--disable-glusterfs",
-                "--without-syslog",
-                "--without-quotas",
-                "--bundled-libraries=ALL",
-                "--with-static-modules=!vfs_snapper,ALL",
-                "--nonshared-binary=smbtorture,smbd/smbd,client/smbclient",
-                "--builtin-libraries=!smbclient,!smbd_base,!smbstatus,ALL",
-                "--host=\(platform.host(arch: arch))",
-                "--prefix=\(thinDir(platform: platform, arch: arch).path)",
-            ]
+        var arg = sharedArguments()
+        arg.append("--host=\(platform.host(arch: arch))")
+        arg.append("--prefix=\(thinDir(platform: platform, arch: arch).path)")
         arg.append("--cross-compile")
         arg.append("--cross-answers=cross-answers.txt")
         return arg
+    }
+
+    private func sharedArguments() -> [String] {
+        [
+            "--without-cluster-support",
+            "--disable-rpath",
+            "--without-ldap",
+            "--without-pam",
+            "--enable-fhs",
+            "--without-winbind",
+            "--without-ads",
+            "--disable-avahi",
+            "--disable-cups",
+            "--without-gettext",
+            "--without-ad-dc",
+            "--without-acl-support",
+            "--without-utmp",
+            "--disable-iprint",
+            "--nopyc",
+            "--nopyo",
+            "--disable-python",
+            "--disable-symbol-versions",
+            "--without-json",
+            "--without-libarchive",
+            "--without-regedit",
+            "--without-lttng",
+            "--without-gpgme",
+            "--disable-cephfs",
+            "--disable-glusterfs",
+            "--without-syslog",
+            "--without-quotas",
+            "--bundled-libraries=ALL",
+            "--with-static-modules=!vfs_snapper,ALL",
+            "--nonshared-binary=smbtorture,smbd/smbd,client/smbclient",
+            "--builtin-libraries=!smbclient,!smbd_base,!smbstatus,ALL",
+        ]
+    }
+
+    private func bootstrapHostToolsIfNeeded() throws {
+        let fileManager = FileManager.default
+        let compileEtURL = hostToolsBinURL + "compile_et"
+        let asn1CompileURL = hostToolsBinURL + "asn1_compile"
+        if fileManager.isExecutableFile(atPath: compileEtURL.path),
+           fileManager.isExecutableFile(atPath: asn1CompileURL.path)
+        {
+            return
+        }
+
+        try? fileManager.removeItem(at: hostToolsBuildURL)
+        try fileManager.createDirectory(at: hostToolsBuildURL, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: hostToolsBinURL, withIntermediateDirectories: true)
+
+        let waf = (directoryURL + wafPath()).path
+        let wafOutput = "--out=\(hostToolsBuildURL.path)"
+        let buildEnvironment = [
+            "PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:\((directoryURL + "buildtools/bin").path)",
+            "PYTHONHASHSEED": "1",
+            "WAF_MAKE": "1",
+            "FFMPEGKIT_HOST_TOOLS_ONLY": "1",
+        ]
+
+        try Utility.launch(path: waf, arguments: [wafOutput, "configure"] + sharedArguments(), currentDirectoryURL: directoryURL, environment: buildEnvironment)
+        try Utility.launch(path: waf, arguments: [wafOutput, "--targets=compile_et,asn1_compile"], currentDirectoryURL: directoryURL, environment: buildEnvironment)
+
+        for (source, destination) in [
+            (hostToolsBuildURL + "default/source4/heimdal_build/compile_et", compileEtURL),
+            (hostToolsBuildURL + "default/source4/heimdal_build/asn1_compile", asn1CompileURL),
+        ] {
+            try? fileManager.removeItem(at: destination)
+            try fileManager.copyItem(at: source, to: destination)
+        }
+    }
+
+    private func installGeneratedHeimdalHeaderLinks(buildURL: URL) throws {
+        let fileManager = FileManager.default
+        let generatedLibURL = buildURL + "default/source4/heimdal/lib"
+        let generatedSource4URL = buildURL + "default/source4"
+        let linkRoots = [
+            buildURL + "default/source3/source4/heimdal/lib",
+            buildURL + "default/source3/param/source4/heimdal/lib",
+            buildURL + "default/source3/librpc/source4/heimdal/lib",
+            buildURL + "default/source3/libsmb/source4/heimdal/lib",
+        ]
+        for linkRoot in linkRoots {
+            try fileManager.createDirectory(at: linkRoot, withIntermediateDirectories: true)
+            for component in ["asn1", "com_err", "hx509", "krb5", "wind"] {
+                let destination = linkRoot + component
+                try? fileManager.removeItem(at: destination)
+                try fileManager.createSymbolicLink(at: destination, withDestinationURL: generatedLibURL + component)
+            }
+        }
+
+        let sourceAliases = [
+            directoryURL + "source3/source4",
+            directoryURL + "source3/param/source4",
+            directoryURL + "source3/librpc/source4",
+            directoryURL + "source3/libsmb/source4",
+        ]
+        for alias in sourceAliases {
+            try? fileManager.removeItem(at: alias)
+            try fileManager.createSymbolicLink(at: alias, withDestinationURL: generatedSource4URL)
+        }
     }
 }
 

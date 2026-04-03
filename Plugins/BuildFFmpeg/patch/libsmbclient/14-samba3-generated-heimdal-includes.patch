@@ -1,0 +1,22 @@
+--- a/buildtools/wafsamba/samba3.py
++++ b/buildtools/wafsamba/samba3.py
+@@ -41,10 +41,17 @@ def s3_fix_kwargs(bld, kwargs):
+     if not bld.CONFIG_SET("USING_SYSTEM_KRB5"):
+         extra_includes += [ '../source4/heimdal/lib/com_err',
+                             '../source4/heimdal/lib/krb5',
+                             '../source4/heimdal/lib/gssapi',
+                             '../source4/heimdal/lib/gssapi/gssapi',
+-                            '../source4/heimdal_build/include',
+-                            '../bin/default/source4/heimdal/lib/asn1' ]
++                            '../source4/heimdal_build/include' ]
++        heimdal_generated_asn1 = os.path.join(bld.bldnode.abspath(),
++                                              'default',
++                                              'source4',
++                                              'heimdal',
++                                              'lib',
++                                              'asn1')
++        extra_includes += [ heimdal_generated_asn1 if os.path.isdir(heimdal_generated_asn1)
++                            else '../bin/default/source4/heimdal/lib/asn1' ]
+ 
+     if bld.CONFIG_SET('USING_SYSTEM_TDB'):
+         (tdb_includes, tdb_ldflags, tdb_cpppath) = library_flags(bld, 'tdb')

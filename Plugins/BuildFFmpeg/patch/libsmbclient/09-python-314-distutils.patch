@@ -1,0 +1,34 @@
+diff --git a/third_party/waf/waflib/Tools/python.py b/third_party/waf/waflib/Tools/python.py
+index a23bd01..5a2c785 100644
+--- a/third_party/waf/waflib/Tools/python.py
++++ b/third_party/waf/waflib/Tools/python.py
+@@ -53,7 +53,16 @@ py_compile.compile(sys.argv[1], sys.argv[2], sys.argv[3], True)
+ Piece of Python code used in :py:class:`waflib.Tools.python.pyo` and :py:class:`waflib.Tools.python.pyc` for byte-compiling python files
+ """
+ 
+-DISTUTILS_IMP = ['from distutils.sysconfig import get_config_var, get_python_lib']
++DISTUTILS_IMP = [
++	'try:',
++	'\tfrom distutils.sysconfig import get_config_var, get_python_lib',
++	'except ModuleNotFoundError:',
++	'\tfrom sysconfig import get_config_var, get_path',
++	'\tdef get_python_lib(plat_specific=0, standard_lib=0, prefix=None):',
++	'\t\tscheme = "platstdlib" if standard_lib and plat_specific else "stdlib" if standard_lib else "platlib" if plat_specific else "purelib"',
++	'\t\tvars = {"base": prefix, "platbase": prefix} if prefix else None',
++	'\t\treturn get_path(scheme, vars=vars)',
++]
+ 
+ @before_method('process_source')
+ @feature('py')
+@@ -585,7 +594,10 @@ def check_python_module(conf, module_name, condition=''):
+ 		if ret == 'unknown version':
+ 			conf.fatal('Could not check the %s version' % module_name)
+ 
+-		from distutils.version import LooseVersion
++		try:
++			from distutils.version import LooseVersion
++		except ModuleNotFoundError:
++			from setuptools._distutils.version import LooseVersion
+ 		def num(*k):
+ 			if isinstance(k[0], int):
+ 				return LooseVersion('.'.join([str(x) for x in k]))

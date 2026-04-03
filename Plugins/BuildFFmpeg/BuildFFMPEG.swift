@@ -168,6 +168,9 @@ class BuildFFMPEG: BaseBuild {
         ]
         arguments += ffmpegConfiguers
         arguments += Build.ffmpegConfiguers
+        if [.ios, .isimulator].contains(platform) {
+            arguments.removeAll { $0.contains("_vulkan") }
+        }
         arguments.append("--arch=\(arch.cpuFamily)")
         if platform == .android {
             arguments.append("--target-os=android")
@@ -231,6 +234,12 @@ class BuildFFMPEG: BaseBuild {
         for library in Library.allCases {
             let path = URL.currentDirectory + [library.rawValue, platform.rawValue, "thin", arch.rawValue]
             if FileManager.default.fileExists(atPath: path.path), library.isFFmpegDependentLibrary {
+                // FFmpeg 8.1's libplacebo integration drifts from the current
+                // libplacebo headers on iOS; keep the framework packaged, but
+                // don't enable the optional filter path for phone builds.
+                if [.ios, .isimulator].contains(platform), [.libplacebo, .libshaderc, .vulkan].contains(library) {
+                    continue
+                }
                 arguments.append("--enable-\(library.rawValue)")
                 if library == .libsrt || library == .libsmbclient {
                     arguments.append("--enable-protocol=\(library.rawValue)")

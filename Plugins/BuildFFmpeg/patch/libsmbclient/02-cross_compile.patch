@@ -280,11 +280,11 @@
 @@ -8 +8,10 @@
  conf.RECURSE('source4/heimdal_build')
 +
-+def check_system_heimdal_binary(name):
-+    if not conf.find_program(name, var=name.upper()):
-+        raise Exception("not conf.find_program(%s, var=%s)" % (name, name.upper()))
-+    conf.define('USING_SYSTEM_%s' % name.upper(), 1)
-+    return True
++def maybe_use_system_heimdal_binary(name):
++    if conf.find_program(name, var=name.upper(), mandatory=False):
++        conf.define('USING_SYSTEM_%s' % name.upper(), 1)
++        return True
++    return False
 +
-+check_system_heimdal_binary("compile_et")
-+check_system_heimdal_binary("asn1_compile")
++maybe_use_system_heimdal_binary("compile_et")
++maybe_use_system_heimdal_binary("asn1_compile")

@@ -1,0 +1,11 @@
+--- a/wscript
++++ b/wscript
+@@ -157,7 +157,7 @@ def configure(conf):
+                 shutil.copy(os.path.join(Context.g_module.top, 'script/git-hooks/pre-commit-hook'),
+                             pre_commit_hook)
+ 
+-    conf.ADD_EXTRA_INCLUDES('#include/public #source4 #lib #source4/lib #source4/include #include #lib/replace')
++    conf.ADD_EXTRA_INCLUDES('#include/public #source4 #lib #source4/lib #source4/include #include #lib/replace source4/heimdal/lib/asn1 source4/heimdal/lib/com_err source4/heimdal/lib/hx509 source4/heimdal/lib/krb5 source4/heimdal/lib/wind')
+ 
+     conf.env.replace_add_global_pthread = True
+     conf.RECURSE('lib/replace')

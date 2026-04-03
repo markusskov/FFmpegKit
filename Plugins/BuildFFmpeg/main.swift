@@ -408,11 +408,12 @@ class BaseBuild {
             try Utility.launch(path: meson, arguments: ["install"], currentDirectoryURL: buildURL, environment: environ)
         } else if FileManager.default.fileExists(atPath: (directoryURL + wafPath()).path) {
             let waf = (directoryURL + wafPath()).path
-            try Utility.launch(path: waf, arguments: ["configure"] + arguments(platform: platform, arch: arch), currentDirectoryURL: directoryURL, environment: environ)
-            var arguments = [String]()
+            let wafOutput = "--out=\(buildURL.path)"
+            try Utility.launch(path: waf, arguments: [wafOutput, "configure"] + arguments(platform: platform, arch: arch), currentDirectoryURL: directoryURL, environment: environ)
+            var arguments = [wafOutput]
             arguments.append(contentsOf: wafBuildArg())
             try Utility.launch(path: waf, arguments: arguments, currentDirectoryURL: directoryURL, environment: environ)
-            arguments = ["install"]
+            arguments = [wafOutput, "install"]
             arguments.append(contentsOf: wafInstallArg())
             try Utility.launch(path: waf, arguments: arguments, currentDirectoryURL: directoryURL, environment: environ)
         } else {
@@ -481,7 +482,7 @@ class BaseBuild {
         let pkgConfigPath = platform.pkgConfigPath(arch: arch)
         let pkgConfigPathDefault = Utility.shell("pkg-config --variable pc_path pkg-config", isOutput: true)!
         let path = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:"
-        return [
+        var environment = [
             "LC_CTYPE": "C",
             "CC": platform.cc,
             "CXX": platform.cc + "++",
@@ -497,6 +498,13 @@ class BaseBuild {
             "PKG_CONFIG_LIBDIR": pkgConfigPath + pkgConfigPathDefault,
             "PATH": path,
         ]
+        if let home = ProcessInfo.processInfo.environment["HOME"], !home.isEmpty {
+            environment["HOME"] = home
+        }
+        if let user = ProcessInfo.processInfo.environment["USER"], !user.isEmpty {
+            environment["USER"] = user
+        }
+        return environment
     }
 
     func cFlags(platform: PlatformType, arch: ArchType) -> [String] {
@@ -581,6 +589,8 @@ class BaseBuild {
         if !platforms().contains(platform) {
             if FileManager.default.fileExists(atPath: frameworkDir.path) {
                 return frameworkDir.path
+            } else if hydrateExistingFramework(framework: framework, platform: platform, destination: frameworkDir) {
+                return frameworkDir.path
             } else {
                 return nil
             }
@@ -631,6 +641,31 @@ class BaseBuild {
         FileManager.default.createFile(atPath: frameworkDir.path + "/Modules/module.modulemap", contents: modulemap.data(using: .utf8), attributes: nil)
         createPlist(path: frameworkDir.path + "/Info.plist", name: framework, minVersion: platform.minVersion, platform: platform.sdk)
         return frameworkDir.path
+    }
+
+    private func hydrateExistingFramework(framework: String, platform: PlatformType, destination: URL) -> Bool {
+        let xcframework = URL.currentDirectory + ["../Sources", "\(framework).xcframework"]
+        guard FileManager.default.fileExists(atPath: xcframework.path),
+              let entries = try? FileManager.default.contentsOfDirectory(at: xcframework, includingPropertiesForKeys: nil) else {
+            return false
+        }
+
+        guard let slice = entries.first(where: {
+            $0.hasDirectoryPath &&
+                platform.matchesExistingXCFrameworkSlice(named: $0.lastPathComponent) &&
+                FileManager.default.fileExists(atPath: ($0 + "\(framework).framework").path)
+        }) else {
+            return false
+        }
+
+        try? FileManager.default.removeItem(at: destination)
+        try? FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do {
+            try FileManager.default.copyItem(at: slice + "\(framework).framework", to: destination)
+            return true
+        } catch {
+            return false
+        }
     }
 
     var isFramework: Bool {
@@ -813,6 +848,33 @@ enum PlatformType: String, CaseIterable {
             return "xros-arm64_x86_64-simulator"
         case .android:
             return "android"
+        }
+    }
+
+    func matchesExistingXCFrameworkSlice(named sliceName: String) -> Bool {
+        switch self {
+        case .ios:
+            return sliceName.hasPrefix("ios-") && !sliceName.contains("simulator") && !sliceName.contains("maccatalyst")
+        case .isimulator:
+            return sliceName.hasPrefix("ios-") && sliceName.contains("simulator") && !sliceName.contains("maccatalyst")
+        case .maccatalyst:
+            return sliceName.contains("maccatalyst")
+        case .tvos:
+            return sliceName.hasPrefix("tvos-") && !sliceName.contains("simulator")
+        case .tvsimulator:
+            return sliceName.hasPrefix("tvos-") && sliceName.contains("simulator")
+        case .macos:
+            return sliceName.hasPrefix("macos-")
+        case .xros:
+            return sliceName.hasPrefix("xros-") && !sliceName.contains("simulator")
+        case .xrsimulator:
+            return sliceName.hasPrefix("xros-") && sliceName.contains("simulator")
+        case .watchos:
+            return sliceName.hasPrefix("watchos-") && !sliceName.contains("simulator")
+        case .watchsimulator:
+            return sliceName.hasPrefix("watchos-") && sliceName.contains("simulator")
+        case .android:
+            return sliceName == "android"
         }
     }
 
@@ -1060,13 +1122,16 @@ enum Utility {
     static func launch(executableURL: URL, arguments: [String], isOutput: Bool = false, currentDirectoryURL: URL? = nil, environment: [String: String] = [:]) throws -> String {
         #if os(macOS)
         let task = Process()
-        var environment = environment
-        if environment["PATH"] == nil {
-            environment["PATH"] = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        var mergedEnvironment = ProcessInfo.processInfo.environment
+        for (key, value) in environment {
+            mergedEnvironment[key] = value
         }
-        task.environment = environment
+        if mergedEnvironment["PATH"] == nil {
+            mergedEnvironment["PATH"] = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        }
+        task.environment = mergedEnvironment
         var standardOutput: FileHandle?
-        var log = executableURL.path + " " + arguments.joined(separator: " ") + "\n environment: " + environment.description
+        var log = executableURL.path + " " + arguments.joined(separator: " ") + "\n environment: " + mergedEnvironment.description
         if isOutput {
             let pipe = Pipe()
             task.standardOutput = pipe
